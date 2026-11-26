@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2cc323122d8e77f4a871b34b65a16e1d, type: 3}
+  m_Name: ItemCristal
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  itemName: Cristal
+  icon: {fileID: 240989768, guid: 8a47ade083841fe4ba14d4bea7bf8c34, type: 3}
+  worldPrefab: {fileID: 0}
+  handPrefab: {fileID: 0}
+  isConsumable: 0
+  isHoldable: 1
+  healAmount: 0
+  maxStack: 4
+  collectTag: Crystal
