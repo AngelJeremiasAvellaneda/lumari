@@ -2457,7 +2457,7 @@ Shader "SyntyStudios/CrystalShader"
 		
 	}
 	/*ase_lod*/
-	CustomEditor "UnityEditor.Rendering.Universal.ShaderGUI.LitShader"
+	// CustomEditor "ASEMaterialInspector"
 	Fallback "Hidden/InternalErrorShader"
 	
 }
