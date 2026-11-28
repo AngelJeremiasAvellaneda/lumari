@@ -5,9 +5,6 @@ using TMPro;
 
 public class SistemaDialogo : MonoBehaviour
 {
-    public Animator AnimatorActivo =>
-    EstaHablando ? animatorNPC : null;
-
     [Header("Interfaz")]
     public GameObject panelDialogo;
     public TMP_Text nombreNPC;
@@ -35,44 +32,52 @@ public class SistemaDialogo : MonoBehaviour
 
     public bool EstaHablando { get; private set; }
 
+    // Identifica al NPC exacto que inició la conversación.
+    public NPCInteractivo PropietarioActual { get; private set; }
+
+    // Se conserva para que la cámara y otros scripts puedan usarlo.
+    public Animator AnimatorActivo =>
+        EstaHablando ? animatorNPC : null;
+
     private string nombreEstadoReaccion;
     private string nombreEstadoSalto;
+
     void Start()
     {
-        panelDialogo.SetActive(false);
+        if (panelDialogo != null)
+            panelDialogo.SetActive(false);
     }
 
-    
     public void IniciarDialogo(
+        NPCInteractivo propietario,
         string nombre,
         DialogoNPC[] dialogos,
         Animator animator,
         string estadoReaccion = "Mossu_Reaccion_Mejorado",
         string estadoSalto = "Mossu_Salto_Vertical")
     {
-        if (EstaHablando ||
-            dialogos == null ||
-            dialogos.Length == 0)
+        if (EstaHablando)
             return;
 
+        if (propietario == null || dialogos == null || dialogos.Length == 0)
+            return;
+
+        // Guardamos quién es el dueño de esta conversación.
+        PropietarioActual = propietario;
+
+        // Copiamos las referencias de las frases de este NPC.
         frases = dialogos;
         indice = 0;
         animatorNPC = animator;
 
-        // NUEVO: Obtener el sonido del NPC actual.
         sonidoNPC = animatorNPC != null
             ? animatorNPC.GetComponent<SonidoDialogoNPC>()
             : null;
 
-        // Comprobar si encontramos el componente.
         if (sonidoNPC != null)
-        {
             Debug.Log("Sonido encontrado: " + nombre);
-        }
         else
-        {
-            Debug.LogWarning("No se encontro sonido: " + nombre);
-        }
+            Debug.LogWarning("No se encontró sonido para: " + nombre);
 
         nombreEstadoReaccion = estadoReaccion;
         nombreEstadoSalto = estadoSalto;
@@ -82,13 +87,18 @@ public class SistemaDialogo : MonoBehaviour
         nombreNPC.text = nombre;
         panelDialogo.SetActive(true);
 
+        Debug.Log("Diálogo iniciado por: " + nombre +
+                  " | Frases: " + frases.Length);
+
         MostrarFrase();
     }
-
 
     void MostrarFrase()
     {
         DetenerRutinas();
+
+        if (frases == null || indice < 0 || indice >= frases.Length)
+            return;
 
         DialogoNPC frase = frases[indice];
 
@@ -136,20 +146,18 @@ public class SistemaDialogo : MonoBehaviour
                 if (esperarAnimaciones)
                 {
                     rutinaAnimacion = StartCoroutine(
-                    EsperarAnimacion(nombreEstadoSalto)
-                );
+                        EsperarAnimacion(nombreEstadoSalto)
+                    );
                 }
                 break;
         }
     }
 
-    
     IEnumerator EscribirTexto()
     {
         textoDialogo.ForceMeshUpdate();
 
-        int cantidad =
-            textoDialogo.textInfo.characterCount;
+        int cantidad = textoDialogo.textInfo.characterCount;
 
         for (int i = 0; i < cantidad; i++)
         {
@@ -158,26 +166,20 @@ public class SistemaDialogo : MonoBehaviour
             if (sonidoNPC != null)
             {
                 char letra =
-                    textoDialogo.textInfo.characterInfo[i]
-                        .character;
+                    textoDialogo.textInfo.characterInfo[i].character;
 
                 sonidoNPC.ReproducirLetra(letra);
             }
 
-            yield return new WaitForSeconds(
-                tiempoEntreLetras
-            );
+            yield return new WaitForSeconds(tiempoEntreLetras);
         }
 
-        // Terminó de aparecer la frase.
         escribiendo = false;
         rutinaTexto = null;
 
-        // Detener inmediatamente la voz.
         if (sonidoNPC != null)
             sonidoNPC.DetenerSonido();
     }
-
 
     IEnumerator EsperarAnimacion(string estado)
     {
@@ -194,17 +196,13 @@ public class SistemaDialogo : MonoBehaviour
 
         while (EstaHablando &&
                animatorNPC != null &&
-               animatorNPC.GetCurrentAnimatorStateInfo(0)
-                   .shortNameHash != hashEstado)
+               animatorNPC.GetCurrentAnimatorStateInfo(0).shortNameHash != hashEstado)
         {
             tiempoEspera += Time.deltaTime;
 
             if (tiempoEspera > 2f)
             {
-                Debug.LogWarning(
-                    "No se encontró el estado: " + estado
-                );
-
+                Debug.LogWarning("No se encontró el estado: " + estado);
                 animacionEnCurso = false;
                 rutinaAnimacion = null;
                 yield break;
@@ -229,9 +227,10 @@ public class SistemaDialogo : MonoBehaviour
         rutinaAnimacion = null;
     }
 
-    public void SiguienteFrase()
+    // Solo el NPC propietario puede avanzar el diálogo.
+    public void SiguienteFrase(NPCInteractivo solicitante)
     {
-        if (!EstaHablando)
+        if (!EstaHablando || solicitante != PropietarioActual)
             return;
 
         if (escribiendo)
@@ -239,8 +238,7 @@ public class SistemaDialogo : MonoBehaviour
             if (rutinaTexto != null)
                 StopCoroutine(rutinaTexto);
 
-            textoDialogo.maxVisibleCharacters =
-                int.MaxValue;
+            textoDialogo.maxVisibleCharacters = int.MaxValue;
 
             escribiendo = false;
             rutinaTexto = null;
@@ -256,9 +254,9 @@ public class SistemaDialogo : MonoBehaviour
 
         indice++;
 
-        if (indice >= frases.Length)
+        if (frases == null || indice >= frases.Length)
         {
-            TerminarDialogo();
+            CerrarDialogo();
             return;
         }
 
@@ -286,15 +284,32 @@ public class SistemaDialogo : MonoBehaviour
             sonidoNPC.DetenerSonido();
     }
 
+    // Solo el NPC propietario puede cerrar su conversación.
+    public void TerminarDialogo(NPCInteractivo solicitante)
+    {
+        if (!EstaHablando || solicitante != PropietarioActual)
+            return;
+
+        CerrarDialogo();
+    }
+
+    // Permite cerrar manualmente desde otros controles si lo necesitas.
     public void TerminarDialogo()
     {
         if (!EstaHablando)
             return;
 
+        CerrarDialogo();
+    }
+
+    void CerrarDialogo()
+    {
         EstaHablando = false;
 
         DetenerRutinas();
-        panelDialogo.SetActive(false);
+
+        if (panelDialogo != null)
+            panelDialogo.SetActive(false);
 
         if (animatorNPC != null)
         {
@@ -304,5 +319,10 @@ public class SistemaDialogo : MonoBehaviour
         }
 
         animatorNPC = null;
+        frases = null;
+        PropietarioActual = null;
+        sonidoNPC = null;
+
+        Debug.Log("Conversación finalizada.");
     }
 }
