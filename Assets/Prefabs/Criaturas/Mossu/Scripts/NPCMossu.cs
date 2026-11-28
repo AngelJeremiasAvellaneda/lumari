@@ -3,7 +3,7 @@ using UnityEngine;
 
 public class NPCMossu : MonoBehaviour
 {
-    [Header("Configuración")]
+    /*[Header("Configuración")]
     public string nombreNPC = "Mossu";
     public SistemaDialogo sistemaDialogo;
     public Animator animatorNPC;
@@ -76,5 +76,5 @@ public class NPCMossu : MonoBehaviour
                 sistemaDialogo.TerminarDialogo();
             }
         }
-    }
+    }*/
 }
