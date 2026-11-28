@@ -4,19 +4,19 @@ using System.Collections.Generic;
 
 public class NPCInteractivo : MonoBehaviour
 {
-    [Header("Informacion del NPC")]
-    public string nombreNPC = "Nebura";
+    [Header("Identidad")]
+    public string nombreNPC = "NPC";
 
     [Header("Referencias")]
     public SistemaDialogo sistemaDialogo;
     public Animator animatorNPC;
     public GameObject indicadorInteraccion;
 
-    [Header("Configuracion de animaciones")]
-    public string estadoReaccion = "Nebura_Reaccion";
-    public string estadoSalto = "Nebura_Elevacion";
+    [Header("Animaciones")]
+    public string estadoReaccion = "Reaccion";
+    public string estadoSalto = "Elevacion";
 
-    [Header("Dialogos")]
+    [Header("Conversacion propia")]
     public DialogoNPC[] dialogos;
 
     [Header("Interaccion")]
@@ -28,9 +28,9 @@ public class NPCInteractivo : MonoBehaviour
     private bool conversacionPropia;
 
     public bool Conversando =>
-        conversacionPropia &&
         sistemaDialogo != null &&
-        sistemaDialogo.EstaHablando;
+        sistemaDialogo.EstaHablando &&
+        sistemaDialogo.PropietarioActual == this;
 
     void Start()
     {
@@ -42,43 +42,52 @@ public class NPCInteractivo : MonoBehaviour
         if (sistemaDialogo == null)
             return;
 
-        if (!sistemaDialogo.EstaHablando)
+        if (conversacionPropia && !Conversando)
             conversacionPropia = false;
 
         bool jugadorCerca = collidersJugador.Count > 0;
 
         MostrarIndicador(
-            jugadorCerca &&
-            !sistemaDialogo.EstaHablando
+            jugadorCerca && !sistemaDialogo.EstaHablando
         );
 
         if (!jugadorCerca)
             return;
 
-        if (Input.GetKeyDown(teclaInteraccion))
+        if (!Input.GetKeyDown(teclaInteraccion))
+            return;
+
+        // El propietario actual es el único que puede avanzar.
+        if (Conversando)
         {
-            if (Conversando)
-            {
-                sistemaDialogo.SiguienteFrase();
-            }
-            else if (!sistemaDialogo.EstaHablando &&
-                     dialogos != null &&
-                     dialogos.Length > 0)
-            {
-                sistemaDialogo.IniciarDialogo(
-                    nombreNPC,
-                    dialogos,
-                    animatorNPC,
-                    estadoReaccion,
-                    estadoSalto
-                );
-
-                conversacionPropia =
-                    sistemaDialogo.EstaHablando;
-
-                MostrarIndicador(false);
-            }
+            sistemaDialogo.SiguienteFrase(this);
+            return;
         }
+
+        // No permitir que otro NPC inicie mientras hay conversación.
+        if (sistemaDialogo.EstaHablando)
+            return;
+
+        if (dialogos == null || dialogos.Length == 0)
+        {
+            Debug.LogWarning(
+                nombreNPC + " no tiene diálogos asignados."
+            );
+            return;
+        }
+
+        sistemaDialogo.IniciarDialogo(
+            this,
+            nombreNPC,
+            dialogos,
+            animatorNPC,
+            estadoReaccion,
+            estadoSalto
+        );
+
+        conversacionPropia = Conversando;
+
+        MostrarIndicador(false);
     }
 
     void OnTriggerEnter(Collider other)
@@ -89,12 +98,16 @@ public class NPCInteractivo : MonoBehaviour
 
     void OnTriggerExit(Collider other)
     {
+        if (!EsJugador(other))
+            return;
+
+
         collidersJugador.Remove(other);
 
         if (collidersJugador.Count == 0)
         {
             if (Conversando)
-                sistemaDialogo.TerminarDialogo();
+                sistemaDialogo.TerminarDialogo(this);
 
             conversacionPropia = false;
             MostrarIndicador(false);
