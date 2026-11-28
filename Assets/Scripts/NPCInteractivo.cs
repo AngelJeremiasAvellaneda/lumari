@@ -4,19 +4,19 @@ using System.Collections.Generic;
 
 public class NPCInteractivo : MonoBehaviour
 {
-    [Header("Identidad")]
-    public string nombreNPC = "NPC";
+    [Header("Informacion del NPC")]
+    public string nombreNPC = "Nebura";
 
     [Header("Referencias")]
     public SistemaDialogo sistemaDialogo;
     public Animator animatorNPC;
     public GameObject indicadorInteraccion;
 
-    [Header("Animaciones")]
-    public string estadoReaccion = "Reaccion";
-    public string estadoSalto = "Elevacion";
+    [Header("Configuracion de animaciones")]
+    public string estadoReaccion = "Nebura_Reaccion";
+    public string estadoSalto = "Nebura_Elevacion";
 
-    [Header("Conversacion propia")]
+    [Header("Dialogos")]
     public DialogoNPC[] dialogos;
 
     [Header("Interaccion")]
@@ -100,8 +100,6 @@ public class NPCInteractivo : MonoBehaviour
     {
         if (!EsJugador(other))
             return;
-
-
         collidersJugador.Remove(other);
 
         if (collidersJugador.Count == 0)
