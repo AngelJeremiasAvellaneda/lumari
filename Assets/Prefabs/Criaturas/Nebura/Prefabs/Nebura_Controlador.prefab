@@ -9,7 +9,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8017281101915798185}
-  - component: {fileID: 7234776629777309477}
   m_Layer: 0
   m_Name: Nebura_Controlador
   m_TagString: Untagged
@@ -36,24 +35,6 @@ Transform:
   - {fileID: 8873558136860154349}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &7234776629777309477
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1545896299187666022}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0c33aea69f406f644ab88bbb71e9d3cf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MirarJugadorNPC
-  jugador: {fileID: 0}
-  sistemaDialogo: {fileID: 0}
-  animatorNPC: {fileID: 4724876344335748963}
-  velocidadGiro: 5
-  correccionAngulo: 0
-  regresarAlTerminar: 1
 --- !u!1 &2599518389120852927
 GameObject:
   m_ObjectHideFlags: 0

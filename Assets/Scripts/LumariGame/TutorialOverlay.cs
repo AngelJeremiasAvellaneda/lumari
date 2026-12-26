@@ -1,180 +1,225 @@
 using System.Collections;
+using StarterAssets;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
-using TMPro;
 
-/// <summary>
-/// Panel de tutorial de controles al inicio de la escena.
-///
-/// SETUP:
-///   1. Creá un Panel en tu Canvas que cubra la pantalla (o parte).
-///   2. Dentro, poné imágenes para cada tecla (W, A, S, D, Space, Shift).
-///   3. Cada imagen tiene dos estados: pendiente / completado (asignás vos).
-///   4. Añadí este script al Panel y asigná las referencias.
-///
-/// FUNCIONAMIENTO:
-///   - El panel aparece al inicio y se queda visible X segundos.
-///   - Cuando el jugador usa una tecla, su imagen cambia al estado "completado".
-///   - Cuando TODAS las teclas están usadas, el panel hace fade out con transición suave.
-///   - También desaparece si pasa el tiempo máximo.
-/// </summary>
+[DefaultExecutionOrder(-40)]
 public class TutorialOverlay : MonoBehaviour
 {
-    [Header("Panel")]
-    [Tooltip("El panel contenedor del tutorial (este mismo GameObject o uno hijo)")]
     public GameObject tutorialPanel;
+    [Min(0f)] public float maxDisplayTime = 15f;
+    [Min(0f)] public float fadeOutDuration = 1.2f;
+    public Image keyW, keyA, keyS, keyD, keySpace, keyShift;
+    public Sprite spritePending, spriteCompleted;
+    public Color colorPending = Color.white;
+    public Color colorCompleted = new(0.48f, 0.43f, 0.61f, 0.55f);
+    public AudioClip keyPressSound, tutorialCompleteSound;
+    [Range(0, 1)] public float keyPressSoundVolume = 0.5f;
+    [Range(0, 1)] public float completeSoundVolume = 0.7f;
 
-    [Tooltip("Tiempo máximo que el panel permanece visible aunque no se completen todas las teclas")]
-    public float maxDisplayTime = 15f;
+    [SerializeField] Sprite lessonCard, lessonKey;
+    [SerializeField] bool requireMovement;
+    [SerializeField] QuestManager quests;
+    [SerializeField] SistemaDialogo dialogue;
+    [SerializeField] string controlsQuest, dialogueQuest;
 
-    [Tooltip("Tiempo de fade out al completar o al expirar")]
-    public float fadeOutDuration = 1.2f;
+    bool w, a, s, d, space, shift, finished;
+    bool conversationCompleted;
+    float elapsed;
+    CanvasGroup group;
+    ThirdPersonController player;
+    StarterAssetsInputs input;
+    int lastJump;
+    Vector2 keyboardMove;
+    bool jumpHeld, sprintHeld;
 
-    [Header("Teclas — imágenes")]
-    [Tooltip("Imagen de la tecla W")]
-    public Image keyW;
-    [Tooltip("Imagen de la tecla A")]
-    public Image keyA;
-    [Tooltip("Imagen de la tecla S")]
-    public Image keyS;
-    [Tooltip("Imagen de la tecla D")]
-    public Image keyD;
-    [Tooltip("Imagen de SPACE (saltar)")]
-    public Image keySpace;
-    [Tooltip("Imagen de SHIFT (correr)")]
-    public Image keyShift;
-
-    [Header("Sprites de estado")]
-    [Tooltip("Sprite cuando la tecla NO ha sido presionada aún")]
-    public Sprite spritePending;
-    [Tooltip("Sprite cuando la tecla YA fue presionada (completado)")]
-    public Sprite spriteCompleted;
-
-    [Header("Color de completado (alternativo a sprite)")]
-    [Tooltip("Si no usás sprites distintos, el color cambia al completar")]
-    public Color colorPending   = Color.white;
-    public Color colorCompleted = new Color(0.3f, 1f, 0.5f);
-
-    [Header("Audio")]
-    public AudioClip keyPressSound;
-    [Range(0,1)] public float keyPressSoundVolume = 0.5f;
-    public AudioClip tutorialCompleteSound;
-    [Range(0,1)] public float completeSoundVolume = 0.7f;
-
-    // ── estado ────────────────────────────────────────────────────────────────
-    bool _w, _a, _s, _d, _space, _shift;
-    bool _completed = false;
-    float _timer = 0f;
-    CanvasGroup _canvasGroup;
-
-    // ─────────────────────────────────────────────────────────────────────────
     void Start()
     {
-        if (tutorialPanel == null) tutorialPanel = gameObject;
+        if (tutorialPanel == null)
+        {
+            if (transform is RectTransform && lessonCard != null) BuildLesson();
+            else tutorialPanel = gameObject;
+        }
 
-        _canvasGroup = tutorialPanel.GetComponent<CanvasGroup>();
-        if (_canvasGroup == null)
-            _canvasGroup = tutorialPanel.AddComponent<CanvasGroup>();
-        _canvasGroup.alpha = 1f;
+        group = tutorialPanel.GetComponent<CanvasGroup>();
+        if (group == null) group = tutorialPanel.AddComponent<CanvasGroup>();
+        group.alpha = 1f;
+        group.blocksRaycasts = false;
         tutorialPanel.SetActive(true);
 
-        // Estado inicial de todas las teclas
-        SetKeyState(keyW,     false);
-        SetKeyState(keyA,     false);
-        SetKeyState(keyS,     false);
-        SetKeyState(keyD,     false);
-        SetKeyState(keySpace, false);
-        SetKeyState(keyShift, false);
+        if (requireMovement)
+        {
+            if (EventSystem.current == null)
+            {
+                var uiInput = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+                uiInput.transform.SetParent(transform, false);
+            }
+            player = FindFirstObjectByType<ThirdPersonController>();
+            if (player != null)
+            {
+                input = player.GetComponent<StarterAssetsInputs>();
+                lastJump = player.JumpCount;
+            }
+        }
+        if (dialogue != null) dialogue.ConversacionCompletada += CompleteConversation;
+        foreach (var key in new[] { keyW, keyA, keyS, keyD, keySpace, keyShift })
+            SetKeyState(key, false);
+    }
+
+    void OnDestroy()
+    {
+        if (dialogue != null) dialogue.ConversacionCompletada -= CompleteConversation;
     }
 
     void Update()
     {
-        if (_completed) return;
+        if (!requireMovement || input == null || Time.timeScale == 0f) return;
+        var keyboard = Keyboard.current;
+        if (keyboard == null) return;
 
-        _timer += Time.deltaTime;
+        // Feed the existing controller in this scene even when PlayerInput
+        // is paired with a different device.
+        Vector2 move = new(
+            (keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0),
+            (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0));
+        if (move != Vector2.zero || (keyboardMove != Vector2.zero && input.move == keyboardMove))
+            input.MoveInput(move);
+        keyboardMove = move;
 
-        // Detectar teclas con el nuevo Input System
-        DetectKeys();
+        bool jump = keyboard.spaceKey.isPressed;
+        if (jump != jumpHeld) input.JumpInput(jump);
+        jumpHeld = jump;
 
-        // Verificar si todas completadas
-        if (_w && _a && _s && _d && _space && _shift)
-        {
-            _completed = true;
-            if (tutorialCompleteSound != null)
-                AudioSource.PlayClipAtPoint(tutorialCompleteSound,
-                    Camera.main.transform.position, completeSoundVolume);
-            StartCoroutine(FadeOut());
-            return;
-        }
-
-        // Tiempo máximo expirado
-        if (_timer >= maxDisplayTime)
-        {
-            _completed = true;
-            StartCoroutine(FadeOut());
-        }
+        bool sprint = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+        if (sprint || sprintHeld) input.SprintInput(sprint);
+        sprintHeld = sprint;
     }
 
-    // ── detección de teclas ───────────────────────────────────────────────────
-    void DetectKeys()
+    void LateUpdate()
     {
-        var kb = Keyboard.current;
-        if (kb == null) return;
+        if (finished || Time.timeScale == 0f) return;
 
-        if (!_w     && (kb.wKey.wasPressedThisFrame     || kb.upArrowKey.wasPressedThisFrame))
-            MarkKey(ref _w, keyW);
+        var keyboard = Keyboard.current;
+        if (keyboard != null && (!requireMovement || (player != null && input != null)))
+        {
+            if (requireMovement)
+            {
+                Mark(ref w, keyboard.wKey.isPressed || keyboard.wKey.wasPressedThisFrame, keyW);
+                Mark(ref a, keyboard.aKey.isPressed || keyboard.aKey.wasPressedThisFrame, keyA);
+                Mark(ref s, keyboard.sKey.isPressed || keyboard.sKey.wasPressedThisFrame, keyS);
+                Mark(ref d, keyboard.dKey.isPressed || keyboard.dKey.wasPressedThisFrame, keyD);
+                Mark(ref shift, (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed)
+                    && input.sprint && input.move != Vector2.zero, keyShift);
 
-        if (!_a     && (kb.aKey.wasPressedThisFrame     || kb.leftArrowKey.wasPressedThisFrame))
-            MarkKey(ref _a, keyA);
+                if (player.JumpCount != lastJump)
+                {
+                    lastJump = player.JumpCount;
+                    Mark(ref space, keyboard.spaceKey.isPressed || keyboard.spaceKey.wasPressedThisFrame, keySpace);
+                }
+            }
+            else
+            {
+                Mark(ref w, keyboard.wKey.wasPressedThisFrame || keyboard.upArrowKey.wasPressedThisFrame, keyW);
+                Mark(ref a, keyboard.aKey.wasPressedThisFrame || keyboard.leftArrowKey.wasPressedThisFrame, keyA);
+                Mark(ref s, keyboard.sKey.wasPressedThisFrame || keyboard.downArrowKey.wasPressedThisFrame, keyS);
+                Mark(ref d, keyboard.dKey.wasPressedThisFrame || keyboard.rightArrowKey.wasPressedThisFrame, keyD);
+                Mark(ref space, keyboard.spaceKey.wasPressedThisFrame, keySpace);
+                Mark(ref shift, keyboard.leftShiftKey.wasPressedThisFrame || keyboard.rightShiftKey.wasPressedThisFrame, keyShift);
+            }
+        }
 
-        if (!_s     && (kb.sKey.wasPressedThisFrame     || kb.downArrowKey.wasPressedThisFrame))
-            MarkKey(ref _s, keyS);
+        elapsed += Time.deltaTime;
+        bool complete = w && a && s && d && space && shift;
+        if (!complete && (maxDisplayTime <= 0 || elapsed < maxDisplayTime)) return;
 
-        if (!_d     && (kb.dKey.wasPressedThisFrame     || kb.rightArrowKey.wasPressedThisFrame))
-            MarkKey(ref _d, keyD);
-
-        if (!_space && kb.spaceKey.wasPressedThisFrame)
-            MarkKey(ref _space, keySpace);
-
-        if (!_shift && (kb.leftShiftKey.wasPressedThisFrame || kb.rightShiftKey.wasPressedThisFrame))
-            MarkKey(ref _shift, keyShift);
+        finished = true;
+        if (complete)
+        {
+            if (quests != null && !string.IsNullOrEmpty(controlsQuest))
+                quests.CompleteBooleanQuest(controlsQuest);
+            PlaySound(tutorialCompleteSound, completeSoundVolume);
+            if (requireMovement && !conversationCompleted)
+                ForestHud.Notify("Controles completados", "Acércate a una criatura y pulsa E.");
+        }
+        StartCoroutine(FadeOut());
     }
 
-    void MarkKey(ref bool flag, Image keyImage)
+    void CompleteConversation(NPCInteractivo npc)
     {
+        if (conversationCompleted || quests == null || string.IsNullOrEmpty(dialogueQuest)) return;
+        conversationCompleted = true;
+        quests.CompleteBooleanQuest(dialogueQuest);
+        PlaySound(tutorialCompleteSound, completeSoundVolume);
+        if (npc != null) ForestHud.Notify("Objetivo completado", $"Conversaste con {npc.nombreNPC}.");
+    }
+
+    void Mark(ref bool flag, bool performed, Image key)
+    {
+        if (flag || !performed) return;
         flag = true;
-        SetKeyState(keyImage, true);
-
-        if (keyPressSound != null)
-            AudioSource.PlayClipAtPoint(keyPressSound,
-                Camera.main.transform.position, keyPressSoundVolume);
+        SetKeyState(key, true);
+        PlaySound(keyPressSound, keyPressSoundVolume);
     }
 
-    void SetKeyState(Image img, bool completed)
+    void SetKeyState(Image key, bool completed)
     {
-        if (img == null) return;
-
-        if (spriteCompleted != null && spritePending != null)
-            img.sprite = completed ? spriteCompleted : spritePending;
-
-        img.color = completed ? colorCompleted : colorPending;
+        if (key == null) return;
+        Sprite sprite = completed ? spriteCompleted : spritePending;
+        if (sprite != null) key.sprite = sprite;
+        key.color = completed ? colorCompleted : colorPending;
+        var label = key.GetComponentInChildren<TMPro.TMP_Text>();
+        if (lessonCard != null && label != null)
+            label.color = completed ? new Color(0.71f, 0.68f, 0.80f, 0.65f) : LumariUi.Gold;
     }
 
-    // ── fade out ──────────────────────────────────────────────────────────────
+    void PlaySound(AudioClip clip, float volume)
+    {
+        if (clip == null) return;
+        Camera camera = Camera.main;
+        AudioSource.PlayClipAtPoint(clip, camera != null ? camera.transform.position : transform.position, volume);
+    }
+
+    void BuildLesson()
+    {
+        var card = LumariUi.Rect(transform, "Tutorial de controles", new Vector2(0, 1),
+            new Vector2(263, -237), new Vector2(464, 156));
+        tutorialPanel = card.gameObject;
+        int pauseIndex = transform.Find("Pausa LÚMARI") != null
+            ? transform.Find("Pausa LÚMARI").GetSiblingIndex() : card.GetSiblingIndex();
+        card.SetSiblingIndex(pauseIndex);
+        LumariUi.PanelImage(card, lessonCard);
+        var top = new Vector2(0, 40);
+        LumariUi.Text(card, "CONTROLES", 24, LumariUi.Gold, top, new Vector2(395, 32));
+        keyW = BuildKey(card, "W", -173, 40);
+        keyA = BuildKey(card, "A", -126, 40);
+        keyS = BuildKey(card, "S", -79, 40);
+        keyD = BuildKey(card, "D", -32, 40);
+        keySpace = BuildKey(card, "Espacio", 61, 102);
+        keyShift = BuildKey(card, "Shift", 167, 83);
+        LumariUi.Text(card, "Caminar", 17, Color.white, new Vector2(-103, -47), new Vector2(185, 24));
+        LumariUi.Text(card, "Saltar", 17, Color.white, new Vector2(61, -47), new Vector2(90, 24));
+        LumariUi.Text(card, "Correr", 17, Color.white, new Vector2(167, -47), new Vector2(82, 24));
+    }
+
+    Image BuildKey(RectTransform card, string label, float x, float width)
+    {
+        var rect = LumariUi.Rect(card, label, LumariUi.Center, new Vector2(x, -6), new Vector2(width, 50));
+        var image = LumariUi.Image(rect, lessonKey, Color.white);
+        LumariUi.Text(rect, label, 20, LumariUi.Gold, Vector2.zero, new Vector2(width, 44));
+        return image;
+    }
+
     IEnumerator FadeOut()
     {
-        float t = 0f;
-        float startAlpha = _canvasGroup.alpha;
-
-        while (t < fadeOutDuration)
+        for (float time = 0f; time < fadeOutDuration; time += Time.deltaTime)
         {
-            _canvasGroup.alpha = Mathf.Lerp(startAlpha, 0f, t / fadeOutDuration);
-            t += Time.deltaTime;
+            group.alpha = 1f - time / fadeOutDuration;
             yield return null;
         }
-
-        _canvasGroup.alpha = 0f;
+        group.alpha = 0f;
         tutorialPanel.SetActive(false);
     }
 }

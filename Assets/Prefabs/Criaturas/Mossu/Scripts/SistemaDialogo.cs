@@ -31,6 +31,7 @@ public class SistemaDialogo : MonoBehaviour
     private bool animacionEnCurso;
 
     public bool EstaHablando { get; private set; }
+    public event System.Action<NPCInteractivo> ConversacionCompletada;
 
     // Identifica al NPC exacto que inició la conversación.
     public NPCInteractivo PropietarioActual { get; private set; }
@@ -59,7 +60,8 @@ public class SistemaDialogo : MonoBehaviour
         if (EstaHablando)
             return;
 
-        if (propietario == null || dialogos == null || dialogos.Length == 0)
+        if (propietario == null || dialogos == null || dialogos.Length == 0 ||
+            panelDialogo == null || nombreNPC == null || textoDialogo == null)
             return;
 
         // Guardamos quién es el dueño de esta conversación.
@@ -256,7 +258,9 @@ public class SistemaDialogo : MonoBehaviour
 
         if (frases == null || indice >= frases.Length)
         {
+            var propietario = PropietarioActual;
             CerrarDialogo();
+            ConversacionCompletada?.Invoke(propietario);
             return;
         }
 

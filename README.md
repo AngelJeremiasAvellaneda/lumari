@@ -92,15 +92,21 @@ La playlist oficial incluye el **video de demostración** y el **trailer** del j
 
 ## 🏗️ Estado Actual del Proyecto
 
-El juego cuenta actualmente con **2 escenas principales implementadas**:
+El juego cuenta actualmente con **2 mapas jugables** (más el Menú Principal):
 
 | Escena | Descripción |
 |:---|:---|
 | 🏠 **Menú Principal** (`MainMenu`) | Pantalla de inicio con música ambiental, acceso a nueva partida y ajustes |
-| 🌿 **Campo Verde** (`Scene1`) | Mapa inicial: pradera bioluminiscente donde Nilo interactúa con las criaturas de su mundo. Contiene un **portal** que teletransporta al segundo mapa. |
-| 🌑 **Bosque Oscuro** (`Scene1_Forest`) | Mapa de Umbra: bosque oscuro y corrupto donde Nilo debe derrotar a Umbra usando los **cristales cromáticos** recolectados. |
+| 🌿 **Campo Verde** (`Scene1`) | Mapa luminoso y colorido donde Nilo explora libremente, interactúa con las criaturas de su mundo (Nyla, Mossu, Nébura, Aya) y descubre un **Portal** que lo teletransporta al segundo mapa |
+| 🌑 **Bosque Oscuro** (`Scene1_Forest`) | Territorio corrompido por Umbra. Nilo debe localizar y activar los **4 cristales cromáticos** distribuidos por el bosque para derrotar a Umbra y restaurar el equilibrio |
 
-> Las escenas de testing (`Tester/`) fueron usadas para validar modelos 3D de Nyla, Aya, Nébura y mecánicas de NPCs antes de integrarlas al nivel principal.
+```
+  🌿 Campo Verde  ──[ Portal ]──▶  🌑 Bosque Oscuro
+  Exploración y                    Sigilo, cristales
+  criaturas amigables              y enfrentamiento con Umbra
+```
+
+> Las escenas de `Tester/` fueron usadas para validar los modelos 3D de las criaturas y mecánicas de NPCs antes de integrarlas a los mapas principales.
 
 ---
 

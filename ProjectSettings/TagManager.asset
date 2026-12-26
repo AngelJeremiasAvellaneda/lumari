@@ -12,6 +12,7 @@ TagManager:
   - MushroomHeal
   - MushroomRed
   - HomeZone
+  - RuinsZone
   layers:
   - Default
   - TransparentFX

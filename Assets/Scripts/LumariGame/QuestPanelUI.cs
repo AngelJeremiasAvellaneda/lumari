@@ -22,6 +22,8 @@ public class QuestPanelUI : MonoBehaviour
     public Transform    questListContainer; // el Content con Vertical Layout
     public GameObject   questEntryPrefab;   // prefab de cada fila de misión
 
+    [System.NonSerialized] public TextMeshProUGUI compactSummary;
+
     [Header("Audio")]
     public AudioClip questCompleteSound;
     [Range(0,1)] public float completeSoundVolume = 0.8f;
@@ -56,17 +58,38 @@ public class QuestPanelUI : MonoBehaviour
         questManager.onAnyQuestCompleted.AddListener(OnQuestCompleted);
 
         // Construir entradas iniciales
-        BuildEntries();
+        if (compactSummary == null) BuildEntries();
     }
 
     void Update()
     {
+        if (compactSummary != null && questManager != null)
+        {
+            UpdateCompactSummary();
+            return;
+        }
         // Actualizar contadores cada frame
         foreach (QuestEntry entry in _entries)
             UpdateEntry(entry);
     }
 
     // ── builders ──────────────────────────────────────────────────────────────
+    void UpdateCompactSummary()
+    {
+        var lines = new List<string>();
+        foreach (var quest in questManager.quests)
+        {
+            if (string.IsNullOrWhiteSpace(quest.questName)) continue;
+            string progress = quest.type == QuestManager.QuestType.Collect
+                ? $"{quest.currentCount}/{quest.requiredCount}"
+                : quest.completed ? "1/1" : "0/1";
+            lines.Add($"{quest.questName}  ·  {progress}");
+        }
+
+        string display = string.Join("\n", lines);
+        if (compactSummary.text != display) compactSummary.text = display;
+    }
+
     void BuildEntries()
     {
         if (questEntryPrefab == null || questListContainer == null) return;
@@ -105,9 +128,9 @@ public class QuestPanelUI : MonoBehaviour
             if (q.type == QuestManager.QuestType.Collect)
                 entry.counterText.text = $"({q.currentCount}/{q.requiredCount})";
             else if (q.type == QuestManager.QuestType.Explore)
-                entry.counterText.text = q.completed ? "(✓)" : "(0/1)";
+                entry.counterText.text = q.completed ? "(1/1)" : "(0/1)";
             else
-                entry.counterText.text = q.completed ? "(✓)" : "( )";
+                entry.counterText.text = q.completed ? "Completada" : "";
         }
 
         // Color según estado
@@ -126,7 +149,7 @@ public class QuestPanelUI : MonoBehaviour
     {
         if (questCompleteSound != null)
             AudioSource.PlayClipAtPoint(questCompleteSound,
-                Camera.main.transform.position, completeSoundVolume);
+                Camera.main != null ? Camera.main.transform.position : transform.position, completeSoundVolume);
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────

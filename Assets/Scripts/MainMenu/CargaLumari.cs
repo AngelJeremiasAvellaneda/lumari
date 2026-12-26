@@ -22,7 +22,7 @@ public class CargaLumari : MonoBehaviour
 
     public void NuevaPartida()
     {
-        CargarEscena("Scene1_Forest");
+        CargarEscena("Scene1");
     }
 
     public void VolverAlMenu()

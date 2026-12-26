@@ -81,6 +81,7 @@ namespace StarterAssets
         [Header("Player Grounded")]
         [Tooltip("If the character is grounded or not. Not part of the CharacterController built in grounded check")]
         public bool Grounded = true;
+        public int JumpCount { get; private set; }
 
         [Tooltip("Useful for rough ground")]
         public float GroundedOffset = -0.14f;
@@ -281,6 +282,7 @@ namespace StarterAssets
         // -- Loop audio helpers ------------------------------------------------
         private void StartLoopAudio(AudioClip clip, float volume)
         {
+            if (_loopSource == null || clip == null) return;
             if (_loopSource.clip == clip && _loopSource.isPlaying) return;
             _loopSource.clip   = clip;
             _loopSource.volume = volume;
@@ -289,6 +291,7 @@ namespace StarterAssets
 
         private void StopLoopAudio()
         {
+            if (_loopSource == null) return;
             _loopSource.Stop();
             _loopSource.clip = null;
         }
@@ -398,6 +401,7 @@ namespace StarterAssets
                 if (_input.jump && _jumpTimeoutDelta <= 0.0f)
                 {
                     _verticalVelocity = Mathf.Sqrt(JumpHeight * -2f * Gravity);
+                    JumpCount++;
 
                     // Sonido de salto
                     if (JumpAudioClip != null)

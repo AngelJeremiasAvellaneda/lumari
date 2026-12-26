@@ -122,7 +122,7 @@ public class QuestManager : MonoBehaviour
 
         if (questCompleteSound != null)
             AudioSource.PlayClipAtPoint(questCompleteSound,
-                Camera.main.transform.position, questCompleteVolume);
+                Camera.main != null ? Camera.main.transform.position : transform.position, questCompleteVolume);
 
         Debug.Log($"[QuestManager] Misión completada: {q.questName}");
     }
