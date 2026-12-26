@@ -43,6 +43,7 @@ public class LightHealthUI : MonoBehaviour
                             ?? go.GetComponentInParent<PlayerLightHealth>();
         }
 
+        if (playerHealth == null) playerHealth = FindFirstObjectByType<PlayerLightHealth>();
         if (playerHealth == null)
         {
             Debug.LogWarning("[LightHealthUI] No se encontró PlayerLightHealth.");

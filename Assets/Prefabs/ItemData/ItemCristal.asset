@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: ItemCristal
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemName: Cristal
-  icon: {fileID: 240989768, guid: 8a47ade083841fe4ba14d4bea7bf8c34, type: 3}
+  icon: {fileID: 21300000, guid: eaa6261da40e597e9da8798cd01a90e5, type: 3}
   worldPrefab: {fileID: 0}
-  handPrefab: {fileID: 0}
+  handPrefab: {fileID: 2294188721117848964, guid: b34a8e90d7377bb41a20398a98af9286, type: 3}
   isConsumable: 0
   isHoldable: 1
   healAmount: 0

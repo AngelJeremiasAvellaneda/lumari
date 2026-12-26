@@ -16,6 +16,10 @@ public class PlayerInventory : MonoBehaviour
     [Header("Mano del player")]
     [Tooltip("Transform donde aparece el objeto en la mano (hijo del PlayerArmature, ej: 'HandAttach')")]
     public Transform handAttachPoint;
+    [SerializeField] Transform visiblePlayerModel;
+    [SerializeField, Min(0.05f)] float heldItemSize = 0.28f;
+    ItemData _handItem;
+    int _heldRenderLayer = -1;
 
     [Tooltip("Fuerza con la que se tira el item al suelo")]
     public float throwForce = 5f;
@@ -86,6 +90,7 @@ public class PlayerInventory : MonoBehaviour
             slot.quantity = 0;
         }
 
+        if (slotIndex == _selectedSlot) UpdateHandObject();
         NotifyChanged();
     }
 
@@ -102,6 +107,7 @@ public class PlayerInventory : MonoBehaviour
     {
         _health = GetComponent<PlayerLightHealth>()
                ?? GetComponentInChildren<PlayerLightHealth>();
+        EnsureHandGrip();
     }
 
     void Update()
@@ -128,9 +134,9 @@ public class PlayerInventory : MonoBehaviour
 #endif
     }
 
-    void SelectSlot(int index)
+    public void SelectSlot(int index)
     {
-        if (index >= slots.Count) return;
+        if (Time.timeScale == 0f || index < 0 || index >= slots.Count) return;
         _selectedSlot = index;
         UpdateHandObject();
         NotifyChanged();
@@ -145,8 +151,13 @@ public class PlayerInventory : MonoBehaviour
 #else
         if (!Input.GetKeyDown(KeyCode.F)) return;
 #endif
-        var slot = slots[_selectedSlot];
-        if (slot.item == null || !slot.item.isConsumable) return;
+        ConsumeSelectedItem();
+    }
+
+    void ConsumeSelectedItem()
+    {
+        var slot = GetSlot(_selectedSlot);
+        if (Time.timeScale <= 0f || slot?.item == null || slot.quantity <= 0 || !slot.item.isConsumable) return;
 
         // Curar al player
         if (_health != null)
@@ -161,7 +172,6 @@ public class PlayerInventory : MonoBehaviour
         }
 
         RemoveItem(_selectedSlot);
-        UpdateHandObject();
     }
 
     // ── tirar (G) ─────────────────────────────────────────────────────────────
@@ -194,29 +204,97 @@ public class PlayerInventory : MonoBehaviour
         }
 
         RemoveItem(_selectedSlot);
-        UpdateHandObject();
+    }
+
+    public Transform EnsureHandGrip()
+    {
+        if (visiblePlayerModel == null) return handAttachPoint;
+
+        Transform wrist = null;
+        Transform middleFinger = null;
+        foreach (var bone in visiblePlayerModel.GetComponentsInChildren<Transform>(true))
+        {
+            if (bone.name == "RightHand") wrist = bone;
+            if (bone.name == "RightHandMiddle1") middleFinger = bone;
+        }
+        if (wrist == null)
+        {
+            Debug.LogWarning("[PlayerInventory] No se encontró la mano derecha del modelo visible.", this);
+            return handAttachPoint;
+        }
+
+        if (handAttachPoint == null || !handAttachPoint.IsChildOf(wrist))
+        {
+            var grip = new GameObject("Agarre de Nilo").transform;
+            grip.SetParent(wrist, false);
+            Vector3 palm = middleFinger != null && middleFinger.IsChildOf(wrist)
+                ? Vector3.Lerp(wrist.position, middleFinger.position, 0.65f)
+                : wrist.position;
+            grip.SetPositionAndRotation(palm + visiblePlayerModel.right * 0.055f, visiblePlayerModel.rotation);
+            handAttachPoint = grip;
+        }
+
+        foreach (var renderer in visiblePlayerModel.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {
+            if (!renderer.enabled) continue;
+            _heldRenderLayer = renderer.gameObject.layer;
+            break;
+        }
+        return handAttachPoint;
     }
 
     // ── objeto en la mano ─────────────────────────────────────────────────────
     void UpdateHandObject()
     {
-        // Destruir objeto anterior en la mano
+        ItemData item = GetSlot(_selectedSlot)?.item;
+        if (_handObject != null && item == _handItem) return;
+        _handItem = item;
         if (_handObject != null)
         {
+            _handObject.SetActive(false);
             Destroy(_handObject);
             _handObject = null;
         }
 
-        if (handAttachPoint == null) return;
+        _handObject = CreateHeldModel(item);
+    }
 
-        var slot = slots[_selectedSlot];
-        if (slot.item == null || !slot.item.isHoldable) return;
-        if (slot.item.handPrefab == null) return;
+    public GameObject CreateHeldModel(ItemData item)
+    {
+        if (handAttachPoint == null || item == null || !item.isHoldable) return null;
+        GameObject model = item.handPrefab != null ? item.handPrefab : item.worldPrefab;
+        if (model == null) return null;
 
-        _handObject = Instantiate(slot.item.handPrefab, handAttachPoint);
-        _handObject.transform.localPosition = Vector3.zero;
-        _handObject.transform.localRotation = Quaternion.identity;
-        _handObject.transform.localScale    = Vector3.one;
+        GameObject held = Instantiate(model, handAttachPoint, false);
+        foreach (var pickup in held.GetComponentsInChildren<PickupItem>(true))
+        {
+            pickup.enabled = false;
+            if (pickup.interactPrompt != null && pickup.interactPrompt != pickup.gameObject)
+                pickup.interactPrompt.SetActive(false);
+        }
+        foreach (var collider in held.GetComponentsInChildren<Collider>(true))
+            collider.enabled = false;
+        foreach (var body in held.GetComponentsInChildren<Rigidbody>(true))
+            body.isKinematic = true;
+        held.transform.localPosition = Vector3.zero;
+        held.transform.localRotation = Quaternion.identity;
+        held.SetActive(true);
+
+        Bounds bounds = default;
+        bool hasBounds = false;
+        foreach (var renderer in held.GetComponentsInChildren<Renderer>())
+        {
+            if (!renderer.enabled || (renderer is not MeshRenderer && renderer is not SkinnedMeshRenderer)) continue;
+            if (_heldRenderLayer >= 0) renderer.gameObject.layer = _heldRenderLayer;
+            if (hasBounds) bounds.Encapsulate(renderer.bounds);
+            else bounds = renderer.bounds;
+            hasBounds = true;
+        }
+
+        float size = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
+        if (hasBounds && size > 0.001f)
+            held.transform.localScale *= heldItemSize / size;
+        return held;
     }
 
     void NotifyChanged()

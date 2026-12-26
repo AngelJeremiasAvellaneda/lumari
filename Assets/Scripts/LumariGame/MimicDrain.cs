@@ -74,7 +74,7 @@ namespace MimicSpace
                 // Notificar audio al empezar a drenar
                 if (!_wasDraining)
                 {
-                    _playerController?.OnMimicDrainStart();
+                    if (_playerController != null) _playerController.OnMimicDrainStart();
                     _alertUI?.ShowMimicDrainAlert();
                     _wasDraining = true;
                 }
@@ -84,7 +84,7 @@ namespace MimicSpace
                 // Notificar audio al dejar de drenar
                 if (_wasDraining)
                 {
-                    _playerController?.OnMimicDrainStop();
+                    if (_playerController != null) _playerController.OnMimicDrainStop();
                     _wasDraining = false;
                 }
             }
@@ -108,7 +108,7 @@ namespace MimicSpace
         {
             // Asegurar que el audio de drain se detenga si el Mimic es destruido
             if (_wasDraining)
-                _playerController?.OnMimicDrainStop();
+                if (_playerController != null) _playerController.OnMimicDrainStop();
         }
 
         // ── gizmos ────────────────────────────────────────────────────────────

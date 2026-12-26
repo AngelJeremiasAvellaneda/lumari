@@ -26,6 +26,8 @@ public class PickupItem : MonoBehaviour
     bool   _playerInRange = false;
     PlayerInventory _inventory;
 
+    public bool CanCollect => _playerInRange && _inventory != null && _inventory.isActiveAndEnabled && itemData != null;
+
     void Start()
     {
         if (interactPrompt != null)
@@ -63,10 +65,10 @@ public class PickupItem : MonoBehaviour
 
     void Update()
     {
-        if (!_playerInRange || _inventory == null) return;
+        if (Time.timeScale == 0f || !CanCollect) return;
 
 #if ENABLE_INPUT_SYSTEM
-        if (UnityEngine.InputSystem.Keyboard.current.eKey.wasPressedThisFrame)
+        if (UnityEngine.InputSystem.Keyboard.current?.eKey.wasPressedThisFrame == true)
 #else
         if (Input.GetKeyDown(KeyCode.E))
 #endif

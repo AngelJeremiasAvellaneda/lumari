@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2cc323122d8e77f4a871b34b65a16e1d, type: 3}
   m_Name: ItemHongo
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
-  itemName: HongoRojo
-  icon: {fileID: -544654482, guid: 8a47ade083841fe4ba14d4bea7bf8c34, type: 3}
+  itemName: Hongo luminoso
+  icon: {fileID: 21300000, guid: 5c8b4fefa6f456568fa5b943eb78b227, type: 3}
   worldPrefab: {fileID: 8173643224221430825, guid: e263d610e25642647a9ba171fbef8fc0, type: 3}
   handPrefab: {fileID: 8173643224221430825, guid: e263d610e25642647a9ba171fbef8fc0, type: 3}
   isConsumable: 1

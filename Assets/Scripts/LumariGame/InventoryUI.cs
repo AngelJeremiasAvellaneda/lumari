@@ -42,6 +42,9 @@ public class InventoryUI : MonoBehaviour
         [Tooltip("Texto que muestra cuántos items hay")]
         public TextMeshProUGUI quantityText;
 
+        public bool useHudStyle;
+        public Image selectionMarker;
+
         // Tecla_Numero NO va aquí — es puramente decorativa, no la tocamos
     }
 
@@ -94,14 +97,17 @@ public class InventoryUI : MonoBehaviour
             var slotUI   = slots[i];
             var slotData = playerInventory.GetSlot(i);
             bool selected = (i == playerInventory.SelectedSlot);
-            bool hasItem  = slotData != null && slotData.item != null;
+            bool hasItem  = slotData != null && slotData.item != null && slotData.quantity > 0;
 
-            if (slotData == null) continue;
+            if (slotUI == null) continue;
+            if (slotUI.selectionMarker != null) slotUI.selectionMarker.enabled = selected && hasItem;
 
             // ── Fondo de la casilla ────────────────────────────────────────
             if (slotUI.slotBackground != null)
             {
-                if (selected && slotUI.slotSelectedSprite != null)
+                if (slotUI.useHudStyle)
+                    slotUI.slotBackground.color = selected ? new Color(1f, 0.84f, 1f) : Color.white;
+                else if (selected && slotUI.slotSelectedSprite != null)
                     slotUI.slotBackground.sprite = slotUI.slotSelectedSprite;
                 else if (hasItem && slotUI.slotWithItemSprite != null)
                     slotUI.slotBackground.sprite = slotUI.slotWithItemSprite;
@@ -112,18 +118,10 @@ public class InventoryUI : MonoBehaviour
             // ── Imagen del item ────────────────────────────────────────────
             if (slotUI.itemImage != null)
             {
-                if (hasItem && slotData.item.icon != null)
-                {
-                    slotUI.itemImage.sprite = slotData.item.icon;
-                    slotUI.itemImage.color  = Color.white;
-                }
-                else
-                {
-                    // Volver al sprite vacío por defecto
-                    if (slotUI.itemEmptySprite != null)
-                        slotUI.itemImage.sprite = slotUI.itemEmptySprite;
-                    slotUI.itemImage.color = Color.white;
-                }
+                Sprite icon = hasItem ? slotData.item.icon : slotUI.itemEmptySprite;
+                slotUI.itemImage.sprite = icon;
+                slotUI.itemImage.enabled = icon != null;
+                slotUI.itemImage.color = Color.white;
             }
 
             // ── Cantidad ───────────────────────────────────────────────────
